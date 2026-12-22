@@ -131,7 +131,7 @@ The Quarkus JNoSQL extension supports a variety of NoSQL databases, grouped by d
 
 | Database Vendor                 | Supported NoSQL Type        | Supports Jakarta Data | Provides Codestart | Supports Native Compilation |
 |---------------------------------|-----------------------------|-----------------------|--------------------|-----------------------------|
-| [ArangoDB](#arangodb)           | Document and Key-Value      | ✅                     | ✅                  | ✅                           |
+| [ArangoDB](#arangodb)           | Document                    | ✅                     | ✅                  | ✅                           |
 | [Oracle NoSQL](#oracle-nosql)   | Document and Key-Value      | ✅                     | ✅                  | ✅                           |
 
 ## Create your Quarkus JNoSQL Project using Extension Codestarts
@@ -786,12 +786,6 @@ Add the DynamoDB dependency to your project's `pom.xml`:
 </dependency>
 ```
 
-To define the **Key-Value** database's name, you need to add the following info in your `application.properties`:
-
-```properties
-jnosql.keyvalue.database=my-database-name
-```
-
 Please refer to
 the [DynamoDB Quarkiverse extension](https://quarkiverse.github.io/quarkiverse-docs/quarkus-amazon-services/dev/amazon-dynamodb.html)
 for specific configuration details.
@@ -1440,8 +1434,8 @@ More details: [JNoSQL Database Drivers](https://github.com/eclipse-jnosql/jnosql
 and key-values.
 Build high performance applications using a convenient SQL-like query language or JavaScript extensions.
 
-This extension offers support for **Document** and **Key-Value** types. Also, it provides support for **Jakarta Data**
-for Document NoSQL Entities.
+This extension offers support for the **Document** type and **Jakarta Data** for Document NoSQL Entities.
+The Key-Value type is no longer available because the `jnosql-arangodb` 2.0.0-M2 driver removed it.
 
 Add the ArangoDB dependency to your project's `pom.xml`:
 
