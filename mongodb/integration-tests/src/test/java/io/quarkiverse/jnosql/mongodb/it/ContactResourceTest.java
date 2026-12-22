@@ -55,4 +55,25 @@ public class ContactResourceTest {
         given().when().get("/projection/{name}/{email}", name, "projection@example.org")
                 .then().statusCode(200).body(equalTo("1:" + name));
     }
+
+    @Test
+    void shouldApplyTypeSafeRestriction() {
+        var prefix = unique();
+        given().when().get("/restriction/{prefix}", prefix)
+                .then().statusCode(200).body(equalTo(prefix + "alpha," + prefix + "beta"));
+    }
+
+    @Test
+    void shouldApplyFirstAnnotation() {
+        var prefix = unique();
+        given().when().get("/first/{prefix}", prefix)
+                .then().statusCode(200).body(equalTo(prefix + "a," + prefix + "b"));
+    }
+
+    @Test
+    void shouldApplyDynamicLimitAndOrder() {
+        var prefix = unique();
+        given().when().get("/limit-order/{prefix}", prefix)
+                .then().statusCode(200).body(equalTo(prefix + "c," + prefix + "b"));
+    }
 }

@@ -1,9 +1,15 @@
 package io.quarkiverse.jnosql.mongodb.it;
 
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 
+import jakarta.data.Limit;
+import jakarta.data.Order;
+import jakarta.data.Sort;
+import jakarta.data.metamodel.TextAttribute;
+import jakarta.data.restrict.Restrict;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.nosql.Template;
@@ -23,6 +29,8 @@ import org.eclipse.jnosql.mapping.DatabaseType;
 public class ContactResource {
 
     private static final long TIMEOUT_SECONDS = 30;
+
+    private static final TextAttribute<Contact> NAME = TextAttribute.of(Contact.class, "name");
 
     @Inject
     @Database(DatabaseType.DOCUMENT)
@@ -87,5 +95,44 @@ public class ContactResource {
         contacts.save(new Contact(UUID.randomUUID().toString(), name, new Email(email)));
         var summaries = contacts.summaryByName(name);
         return summaries.size() + ":" + summaries.get(0).name();
+    }
+
+    @GET
+    @Path("/restriction/{prefix}")
+    public String restriction(@PathParam("prefix") String prefix) {
+        save(prefix, "alpha", "restriction@example.org");
+        save(prefix, "beta", "restriction@example.org");
+        save(prefix, "gamma-skip", "restriction@example.org");
+        save("other", prefix, "restriction@example.org");
+        var restriction = Restrict.<Contact> all(NAME.startsWith(prefix), NAME.notEndsWith("-skip"));
+        return names(contacts.matching(restriction).stream().sorted(java.util.Comparator.comparing(Contact::getName)).toList());
+    }
+
+    @GET
+    @Path("/first/{prefix}")
+    public String first(@PathParam("prefix") String prefix) {
+        var email = prefix + "@example.org";
+        save(prefix, "c", email);
+        save(prefix, "a", email);
+        save(prefix, "b", email);
+        return names(contacts.firstTwoByEmail(new Email(email)));
+    }
+
+    @GET
+    @Path("/limit-order/{prefix}")
+    public String limitAndOrder(@PathParam("prefix") String prefix) {
+        var email = prefix + "@example.org";
+        save(prefix, "a", email);
+        save(prefix, "b", email);
+        save(prefix, "c", email);
+        return names(contacts.byEmail(new Email(email), Limit.of(2), Order.by(Sort.desc("name"))));
+    }
+
+    private void save(String prefix, String suffix, String email) {
+        contacts.save(new Contact(UUID.randomUUID().toString(), prefix + suffix, new Email(email)));
+    }
+
+    private String names(List<Contact> found) {
+        return found.stream().map(Contact::getName).collect(java.util.stream.Collectors.joining(","));
     }
 }
