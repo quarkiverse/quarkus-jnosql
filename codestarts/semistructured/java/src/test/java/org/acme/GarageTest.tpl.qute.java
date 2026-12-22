@@ -1,7 +1,7 @@
 package org.acme;
 
 import io.quarkus.test.junit.QuarkusTest;
-{#if database-type != 'column'}import jakarta.data.Sort;
+{#if !skip-page-sort}import jakarta.data.Sort;
 {/if}import jakarta.data.page.Page;
 import jakarta.data.page.PageRequest;
 import jakarta.inject.Inject;
@@ -88,7 +88,7 @@ public class GarageTest {
                 .as("%s should have been parked", car3)
                 .isEqualTo(car4);
 
-        Page<Car> page1 = garage.findByTransmission(car1.transmission(), PageRequest.ofPage(1).size(2){#if database-type != 'column'}, Sort.ascIgnoreCase("make"){/if});
+        Page<Car> page1 = garage.findByTransmission(car1.transmission(), PageRequest.ofPage(1).size(2){#if !skip-page-sort}, Sort.ascIgnoreCase("make"){/if});
         PageRequest currentPage = page1.pageRequest();
         assertThat(page1)
                 .as("Given a paginated request for page %d with %d items per page, should return a page with %s cars",
@@ -99,7 +99,7 @@ public class GarageTest {
                 .containsAnyOf(car1, car3, car4);
 
 
-        Page<Car> page2 = garage.findByTransmission(car1.transmission(), page1.nextPageRequest(){#if database-type != 'column'}, Sort.ascIgnoreCase("make"){/if});
+        Page<Car> page2 = garage.findByTransmission(car1.transmission(), page1.nextPageRequest(){#if !skip-page-sort}, Sort.ascIgnoreCase("make"){/if});
         currentPage = page2.pageRequest();
         assertThat(page2)
                 .as("Given a paginated request for page %d with %d items per page, should return a page with %s cars",
