@@ -1,6 +1,7 @@
 name: JNoSQL Infinispan
 description: Use the JNoSQL Key-Value API and mapping with Infinispan, including embedded XML configuration.
 metadata:
+  minimum-java-version: "21"
   keywords:
     - "jnosql"
     - "nosql"
