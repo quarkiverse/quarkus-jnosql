@@ -21,6 +21,10 @@ and this project adheres to https://semver.org/spec/v2.0.0.html[Semantic Version
 
 - MongoDB integration tests for asynchronous `@Find` repository methods, typed lifecycle events, auto-apply converters, projections and the absence of `jnosql-mapping-reflection`
 
+=== Removed
+
+- ArangoDB Key-Value support (bucket manager, factory and `jnosql.keyvalue.*` configuration): the `jnosql-arangodb` 2.0.0-M2 driver no longer provides `ArangoDBBucketManager`, `ArangoDBBucketManagerFactory` and `ArangoDBKeyValueConfiguration`; Document support is unchanged
+
 === Known issues
 
 - JNoSQL Lite 2.0.0-M2: an `@Insert` repository method returning `CompletableFuture<Entity>` fails with a `ClassCastException` (upstream)
