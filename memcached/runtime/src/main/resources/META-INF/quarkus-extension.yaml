@@ -1,6 +1,7 @@
 name: Eclipse JNoSQL - Memcached
 description: Cache-oriented Key-Value storage with Eclipse JNoSQL and Memcached.
 metadata:
+  minimum-java-version: "21"
   keywords:
     - "jnosql"
     - "nosql"
