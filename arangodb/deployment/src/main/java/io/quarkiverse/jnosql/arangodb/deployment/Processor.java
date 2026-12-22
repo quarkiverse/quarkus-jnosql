@@ -20,21 +20,13 @@ class Processor {
     @BuildStep
     void build(BuildProducer<AdditionalBeanBuildItem> additionalBeanProducer) {
         additionalBeanProducer.produce(AdditionalBeanBuildItem.unremovableOf(QuarkusArangoDBDocumentConfiguration.class));
-        additionalBeanProducer.produce(AdditionalBeanBuildItem.unremovableOf(QuarkusArangoDBKeyValueConfiguration.class));
         additionalBeanProducer.produce(AdditionalBeanBuildItem.unremovableOf(QuarkusArangoDBDocumentManagerProducer.class));
-        additionalBeanProducer.produce(AdditionalBeanBuildItem.unremovableOf(QuarkusArangoDBBucketManagerProducer.class));
-        additionalBeanProducer
-                .produce(AdditionalBeanBuildItem.unremovableOf(QuarkusArangoDBBucketManagerFactoryProducer.class));
     }
 
     @BuildStep
     void buildExcludedType(BuildProducer<ExcludedTypeBuildItem> excludedTypeProducer) {
         excludedTypeProducer.produce(
                 new ExcludedTypeBuildItem("org.eclipse.jnosql.mapping.document.configuration.DocumentManagerSupplier"));
-        excludedTypeProducer.produce(
-                new ExcludedTypeBuildItem("org.eclipse.jnosql.mapping.keyvalue.configuration.BucketManagerSupplier"));
-        excludedTypeProducer.produce(
-                new ExcludedTypeBuildItem("org.eclipse.jnosql.mapping.keyvalue.configuration.BucketManagerFactorySupplier"));
         excludedTypeProducer.produce(
                 new ExcludedTypeBuildItem("org.eclipse.jnosql.databases.arangodb.mapping.DocumentManagerSupplier"));
     }
