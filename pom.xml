@@ -69,6 +69,19 @@
         <arangodb-tinkerpop-provider.version>4.0.0</arangodb-tinkerpop-provider.version>
         <jnosql-lite-processor.version>${jnosql.version}</jnosql-lite-processor.version>
     </properties>
+    <repositories>
+        <repository>
+            <id>central-snapshots</id>
+            <name>Central Portal Snapshots</name>
+            <url>https://central.sonatype.com/repository/maven-snapshots/</url>
+            <releases>
+                <enabled>false</enabled>
+            </releases>
+            <snapshots>
+                <enabled>true</enabled>
+            </snapshots>
+        </repository>
+    </repositories>
     <dependencyManagement>
         <dependencies>
             <dependency>
