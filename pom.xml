@@ -65,7 +65,7 @@
         <assertj.version>3.24.2</assertj.version>
         <testcontainers.version>2.0.5</testcontainers.version>
         <jnosql.version>1.2.0</jnosql.version>
-        <tinkerpop.version>3.8.2</tinkerpop.version>
+        <tinkerpop.version>3.8.3</tinkerpop.version>
         <arangodb-tinkerpop-provider.version>4.0.0</arangodb-tinkerpop-provider.version>
         <jnosql-lite-processor.version>${jnosql.version}</jnosql-lite-processor.version>
     </properties>
