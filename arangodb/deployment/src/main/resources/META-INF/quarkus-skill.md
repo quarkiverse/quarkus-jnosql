@@ -7,14 +7,13 @@
 
 ### Configuration
 
-- ArangoDB is multi-model: configure BOTH `jnosql.document.database` (document store) and `jnosql.keyvalue.database` (key-value store) — each names a separate ArangoDB database.
+- Configure `jnosql.document.database` (document store). Key-value is not available: the `jnosql-arangodb` 2.0.0-M2 driver no longer ships `ArangoDBBucketManager`/`KeyValueConfiguration`.
 - Connection: `jnosql.arangodb.host` (`host:port` format, e.g. `localhost:8529`), `jnosql.arangodb.user`, `jnosql.arangodb.password`, `jnosql.arangodb.protocol`, `jnosql.arangodb.user.ssl`, `jnosql.arangodb.timeout`, `jnosql.arangodb.connections.max`, `jnosql.arangodb.chunk.size`.
-- Every injection point MUST carry `@Database(DatabaseType.DOCUMENT)` or `@Database(DatabaseType.KEY_VALUE)` — the extension produces both types and unqualified injection is ambiguous.
+- Every injection point MUST carry `@Database(DatabaseType.DOCUMENT)`.
 
 ### Data access
 
 - Document: inject `DocumentTemplate`/`Template` with `@Database(DOCUMENT)`; `ArangoDBDocumentManager` for the low-level API; `@Repository` interfaces extending `NoSQLRepository<Entity, IdType>` for Jakarta Data.
-- Key-value: inject `Template` with `@Database(KEY_VALUE)`; `ArangoDBBucketManager` for key-based access; `BasicRepository` for key-based CRUD only.
 
 ### Default usage
 
@@ -22,13 +21,10 @@
 @Entity
 public record Car(@Id String id, @Column String model) {}
 
-// both stores are produced — every injection point needs its qualifier
+// every injection point needs its qualifier
 @Inject @Database(DatabaseType.DOCUMENT) DocumentTemplate documents;
-@Inject @Database(DatabaseType.KEY_VALUE) Template keyValues;
 
 documents.insert(car);
-keyValues.insert(car);                  // @Id is the key
-keyValues.find(Car.class, car.id());    // Optional<Car>
 ```
 
 ### Testing
@@ -38,4 +34,3 @@ keyValues.find(Car.class, car.id());    // Optional<Car>
 ### Common Pitfalls
 
 - Do NOT forget the `@Database` qualifier — with both types on the classpath, unqualified `Template`/repository injection fails.
-- Do NOT assume one `jnosql.*.database` property covers both models — document and key-value use separate ArangoDB databases.
