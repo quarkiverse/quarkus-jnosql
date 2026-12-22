@@ -1,6 +1,7 @@
 name: JNoSQL ScyllaDB
 description: Use JNoSQL Column mapping and Jakarta Data with the native ScyllaDB Java driver.
 metadata:
+  minimum-java-version: "21"
   keywords:
     - "jnosql"
     - "nosql"
