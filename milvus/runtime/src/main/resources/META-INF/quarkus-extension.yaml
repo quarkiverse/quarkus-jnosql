@@ -1,5 +1,6 @@
 name: JNoSQL Milvus
 metadata:
+  minimum-java-version: "21"
   keywords:
     - "jnosql"
     - "nosql"

@@ -30,8 +30,17 @@ public interface ServiceProviderRegister {
      * @param serviceInterface the service interface
      */
     static void registerService(BuildProducer<ServiceProviderBuildItem> services, Class<?> serviceInterface) {
+        registerService(services, serviceInterface.getName());
+    }
+
+    /**
+     * Register a service provider for a service interface that is not available to the extension at compile time.
+     *
+     * @param services the build producer
+     * @param serviceInterfaceName the fully qualified service interface name
+     */
+    static void registerService(BuildProducer<ServiceProviderBuildItem> services, String serviceInterfaceName) {
         try {
-            var serviceInterfaceName = serviceInterface.getName();
             var service = "META-INF/services/" + serviceInterfaceName;
             // find out all the implementation classes listed in the service files
             var implementations = ServiceUtil.classNamesNamedIn(Thread.currentThread().getContextClassLoader(),

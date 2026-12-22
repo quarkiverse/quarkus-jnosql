@@ -6,7 +6,7 @@ tags:
   - maven-only
 metadata:
   title: Quarkus JNoSQL ArangoDB Codestart
-  description: Create your first Document or Key-Value NoSQL entity with Quarkus and JNoSQL ArangoDB.
+  description: Create your first Document NoSQL entity with Quarkus and JNoSQL ArangoDB.
   related-guide-section: https://docs.quarkiverse.io/quarkus-jnosql/dev/
 language:
   base:

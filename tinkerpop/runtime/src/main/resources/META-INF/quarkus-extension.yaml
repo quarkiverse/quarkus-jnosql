@@ -1,6 +1,7 @@
 name: JNoSQL Apache TinkerPop
 description: Integrates Eclipse JNoSQL with an application-provided Apache TinkerPop Graph
 metadata:
+  minimum-java-version: "21"
   keywords:
     - "jnosql"
     - "nosql"

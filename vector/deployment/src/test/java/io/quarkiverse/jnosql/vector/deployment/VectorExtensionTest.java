@@ -80,6 +80,20 @@ class VectorExtensionTest {
                     new Class<?>[] { org.eclipse.jnosql.mapping.metadata.EntitiesMetadata.class },
                     (proxy, method, args) -> null);
         }
+
+        // JNoSQL 2.0 repository producers also require these metadata beans, which JNoSQL Lite generates in real applications.
+        @jakarta.enterprise.inject.Produces
+        org.eclipse.jnosql.mapping.metadata.repository.RepositoriesMetadata repositories() {
+            return clazz -> java.util.Optional.empty();
+        }
+
+        @jakarta.enterprise.inject.Produces
+        org.eclipse.jnosql.mapping.repository.LifecycleEventHandler lifecycleEventHandler() {
+            return (org.eclipse.jnosql.mapping.repository.LifecycleEventHandler) Proxy.newProxyInstance(
+                    getClass().getClassLoader(),
+                    new Class<?>[] { org.eclipse.jnosql.mapping.repository.LifecycleEventHandler.class },
+                    (proxy, method, args) -> null);
+        }
     }
 
     public static class FakeConfiguration implements DatabaseConfiguration {

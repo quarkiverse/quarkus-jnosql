@@ -1,19 +1,18 @@
 name: JNoSQL ArangoDB
 #description: Do something useful.
 metadata:
+  minimum-java-version: "21"
   keywords:
     - "jnosql"
     - "nosql"
     - "datastore"
     - "arangodb"
     - "document"
-    - "key-value"
   categories:
     - "data"
   guide: https://docs.quarkiverse.io/quarkus-jnosql/dev/
   config:
     - "jnosql."
-    - "jnosql.keyvalue."
 #  status: "preview"
   codestart:
     name: "quarkus-jnosql-arangodb-codestart"

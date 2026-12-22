@@ -12,6 +12,7 @@ public class CodestartTest {
     @RegisterExtension
     public static QuarkusCodestartTest codestartTest = QuarkusCodestartTest.builder()
             .languages(Language.JAVA)
+            .putData("java.version", "21")
             .setupStandaloneExtensionTest(CODESTART_ARTIFACT)
             .build();
 
@@ -23,7 +24,6 @@ public class CodestartTest {
         codestartTest.checkGeneratedTestSource("org.acme.ArangodbTestResource");
         codestartTest.checkGeneratedTestSource("org.acme.GarageTest");
         codestartTest.checkGeneratedTestSource("org.acme.TemplateTest");
-        codestartTest.checkGeneratedTestSource("org.acme.BucketManagerTest");
     }
 
     @Test

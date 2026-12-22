@@ -7,9 +7,29 @@
 
 ### Mapping Lite annotation processor
 
-- On Java 21+ the `org.eclipse.jnosql.lite:mapping-lite-processor` MUST run during compilation, or entity/repository beans are not generated. Configure `maven-compiler-plugin` with `annotationProcessorPaths` and `<annotationProcessors>` listing `org.eclipse.jnosql.lite.mapping.EntityProcessor` and `org.eclipse.jnosql.lite.mapping.repository.RepositoryProcessor`.
-- The processor is usually pulled in transitively by the extension, but declaring it explicitly is required when the build uses explicit processor configuration.
-- On Gradle, also exclude `org.eclipse.jnosql.mapping:jnosql-mapping-reflection` — both metadata implementations become CDI beans and injection fails with `AmbiguousResolutionException`.
+- Java 21 or newer is the minimum version (the extensions declare `minimum-java-version: 21`); the user's selected Java version is never overridden, so set `maven.compiler.release`/`<release>` (Maven) or `options.release`/toolchain (Gradle) to 21+.
+- The `org.eclipse.jnosql.lite:mapping-lite-processor` MUST run during compilation, or entity/repository beans are not generated. One artifact provides five processors, discovered automatically through `META-INF/services/javax.annotation.processing.Processor`:
+  - `org.eclipse.jnosql.lite.mapping.MappingProcessor` — entity, embeddable and projection metadata (replaces the removed `EntityProcessor`).
+  - `org.eclipse.jnosql.lite.mapping.repository.RepositoryProcessor` — Jakarta Data repository implementations.
+  - `org.eclipse.jnosql.lite.mapping.RepositoryMetadataProcessor` — repository metadata.
+  - `org.eclipse.jnosql.lite.mapping.converter.AutoApplyConverterProcessor` — auto-apply converter metadata.
+  - `org.eclipse.jnosql.lite.mapping.events.LifecycleEventTypesProcessor` — typed lifecycle event metadata.
+- An explicit processor list is optional. When `maven-compiler-plugin` uses `<annotationProcessors>` (or Gradle uses `-processor`), it must list all five, together with `annotationProcessorPaths`/`annotationProcessor` for `mapping-lite-processor`. Do not remove or replace the `quarkus-extension-processor` in extension modules.
+- The processor is usually pulled in transitively by the extension; declaring it explicitly is useful when the build uses explicit processor configuration.
+
+### Reflection-free metadata
+
+- Metadata comes only from generated JNoSQL Lite classes. `jnosql-mapping-reflection` must not be on the application classpath: it adds competing `EntitiesMetadata`, `RepositoriesMetadata` and `LifecycleEventHandler` beans (`AmbiguousResolutionException`) and `GroupEntityMetadata` may then be unsatisfied.
+- The Quarkus JNoSQL extensions exclude it from their `mapping-lite-processor` dependency. `mapping-lite-processor` 2.0.0-M2 pulls it in transitively through `jnosql-mapping-core`, so an application declaring `mapping-lite-processor` as a regular dependency must add the `org.eclipse.jnosql.mapping:jnosql-mapping-reflection` exclusion itself (Maven `<exclusions>`, Gradle `exclude` on the compile/runtime classpath configurations).
+- No exclusion is needed on the isolated annotation processor path (`annotationProcessorPaths` / Gradle `annotationProcessor`).
+- Diagnose with `mvn dependency:tree -Dincludes=org.eclipse.jnosql.mapping:jnosql-mapping-reflection` (or `gradle dependencies`).
+
+### Async, events, converters and projections
+
+- Asynchronous `@Find` repository methods returning `CompletionStage<T>` or `CompletableFuture<T>` are validated and use the default JNoSQL executor; do not add a custom executor. Known upstream limitation (JNoSQL Lite 2.0.0-M2): `@Insert` returning `CompletableFuture<Entity>` fails with `ClassCastException` — use a synchronous `@Insert`.
+- Observe typed Jakarta Data events (for example `@Observes PreInsertEvent<MyEntity>`, `PostInsertEvent<MyEntity>`) in CDI beans; `event.entity()` returns the entity.
+- A `@Converter(autoApply = true)` `AttributeConverter<X, Y>` is picked up automatically for attributes of type `X`.
+- `@Projection(from = MyEntity.class)` records can be returned from repository methods.
 
 ### JNoSQL Lite staleness
 

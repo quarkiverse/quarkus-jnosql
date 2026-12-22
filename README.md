@@ -131,7 +131,7 @@ The Quarkus JNoSQL extension supports a variety of NoSQL databases, grouped by d
 
 | Database Vendor                 | Supported NoSQL Type        | Supports Jakarta Data | Provides Codestart | Supports Native Compilation |
 |---------------------------------|-----------------------------|-----------------------|--------------------|-----------------------------|
-| [ArangoDB](#arangodb)           | Document and Key-Value      | ✅                     | ✅                  | ✅                           |
+| [ArangoDB](#arangodb)           | Document                    | ✅                     | ✅                  | ✅                           |
 | [Oracle NoSQL](#oracle-nosql)   | Document and Key-Value      | ✅                     | ✅                  | ✅                           |
 
 ## Create your Quarkus JNoSQL Project using Extension Codestarts
@@ -214,7 +214,14 @@ Or you could create it on by downloading the scaffolding project from the [code.
 
 There are a variety of NoSQL databases, each with its own unique features and capabilities. See the section [Supported NoSQL Databases](#supported-nosql-databases), select the one that fits your needs, and then follow the instructions below to manually add the Quarkus JNoSQL Extension to your project.
 
-> :memo: **IMPORTANT:** If you are using **Java 21** or above, make sure to [enable the annotation processor execution](#enabling-the-jnosql-mapping-lite-annotation-processor). If you are using **Java 17** or below, you can skip this step and go ahead to implement your entities and repositories.
+> :memo: **IMPORTANT:** The Quarkus JNoSQL extensions require **Java 21** or a newer supported Java version, because the generated JNoSQL Lite metadata requires it. Make sure your Maven or Gradle project compiles with a Java 21+ release and [enable the annotation processor execution](#enabling-the-jnosql-mapping-lite-annotation-processor).
+
+### Java 21 requirement
+
+- The Eclipse JNoSQL 2.0.0-M2 Lite annotation processors generate metadata that requires Java 21.
+- The extensions declare `minimum-java-version: 21` in their extension metadata, so Quarkus tooling can warn about incompatible projects.
+- The Quarkus tooling does not override the Java version you select. Choose Java 21 or newer when creating the project (for example, `quarkus create app --java=21`), and keep your build configuration consistent (`maven.compiler.release` / `<release>` in Maven, `java.toolchain.languageVersion` or `options.release` in Gradle).
+- The Eclipse JNoSQL dependency version (`jnosql.version`, currently `2.0.0-M2`) is independent of the Quarkus JNoSQL extension version.
 
 ## Enabling the JNoSQL Mapping Lite Annotation Processor
 
@@ -222,7 +229,19 @@ The Quarkus JNoSQL Extensions use the annotation processor provided by the `org.
 
 This annotation processor generates the required implementation classes used by CDI during build-time processing and AOT compilation.
 
-Although the processor dependency may be included transitively by a Quarkus JNoSQL extension, declaring it explicitly in the compiler configuration makes the build more predictable. This is especially useful when the project uses explicit annotation processor configuration.
+All processors belong to the same `mapping-lite-processor` artifact; no additional processor dependency is required. It registers five processors:
+
+| Processor | Responsibility |
+|---|---|
+| `org.eclipse.jnosql.lite.mapping.MappingProcessor` | Generates entity, embeddable and projection metadata (replaces the former `EntityProcessor`). |
+| `org.eclipse.jnosql.lite.mapping.repository.RepositoryProcessor` | Generates the Jakarta Data repository implementations. |
+| `org.eclipse.jnosql.lite.mapping.RepositoryMetadataProcessor` | Generates the repository metadata. |
+| `org.eclipse.jnosql.lite.mapping.converter.AutoApplyConverterProcessor` | Generates the metadata of automatically applied converters. |
+| `org.eclipse.jnosql.lite.mapping.events.LifecycleEventTypesProcessor` | Generates the typed lifecycle event metadata. |
+
+The processors are discovered automatically through `META-INF/services/javax.annotation.processing.Processor` when the artifact is on the annotation processor path, so an explicit processor list is optional. If your build restricts the processors explicitly (`<annotationProcessors>` in Maven or `-processor` in Gradle), list all five.
+
+Declaring the processor explicitly in the compiler configuration makes the build more predictable, especially when the project uses explicit annotation processor configuration.
 
 Before setting the processor version, check the latest [org.eclipse.jnosql.lite:mapping-lite-processor` version on Maven Central](https://search.maven.org/artifact/org.eclipse.jnosql.lite/mapping-lite-processor).
 
@@ -232,7 +251,7 @@ To ensure that the annotation processor is executed during the build process, yo
 
 When using Maven, configure the `maven-compiler-plugin` with the JNoSQL Lite annotation processors explicitly.
 
-The following example enables parameter metadata, sets the Java release version, and registers both the entity and repository processors:
+The following example enables parameter metadata, sets the Java release version, and registers the five JNoSQL Lite processors:
 
 ```xml
 <project>
@@ -247,8 +266,11 @@ The following example enables parameter metadata, sets the Java release version,
                   <release>${maven.compiler.release}</release>
                   <parameters>true</parameters>
                   <annotationProcessors>
-                      <annotationProcessor>org.eclipse.jnosql.lite.mapping.EntityProcessor</annotationProcessor>
+                      <annotationProcessor>org.eclipse.jnosql.lite.mapping.MappingProcessor</annotationProcessor>
                       <annotationProcessor>org.eclipse.jnosql.lite.mapping.repository.RepositoryProcessor</annotationProcessor>
+                      <annotationProcessor>org.eclipse.jnosql.lite.mapping.RepositoryMetadataProcessor</annotationProcessor>
+                      <annotationProcessor>org.eclipse.jnosql.lite.mapping.converter.AutoApplyConverterProcessor</annotationProcessor>
+                      <annotationProcessor>org.eclipse.jnosql.lite.mapping.events.LifecycleEventTypesProcessor</annotationProcessor>
                   </annotationProcessors>
                   <annotationProcessorPaths>
                       <path>
@@ -278,8 +300,7 @@ The processor is provided by the `org.eclipse.jnosql.lite:mapping-lite-processor
 
 Before setting the processor version, check the latest available [`org.eclipse.jnosql.lite:mapping-lite-processor` on Maven Central](https://central.sonatype.com/artifact/org.eclipse.jnosql.lite/mapping-lite-processor).
 
-> :memo: **IMPORTANT:** When using the JNoSQL Lite annotation processor with Gradle, exclude the `jnosql-mapping-reflection` module to prevent CDI bean conflicts. In extension versions **3.4.15 and earlier**, this module is pulled in transitively, causing both the reflection-based and Lite `EntitiesMetadata` implementations to be registered as CDI beans. Without this exclusion, the application fails with an `AmbiguousResolutionException`.
-> For additional details and the current status of this issue, see GitHub issue [#423](https://github.com/quarkiverse/quarkus-jnosql/issues/423).
+> :memo: **IMPORTANT:** Exclude `jnosql-mapping-reflection` from the application classpath, not from the annotation processor path. See [Reflection-free mapping](#reflection-free-mapping).
 
 #### Groovy DSL (build.gradle):
 ```groovy
@@ -287,17 +308,16 @@ dependencies {
   annotationProcessor "org.eclipse.jnosql.lite:mapping-lite-processor:${jnosqlLiteProcessorVersion}"
 }
 
-// Exclude the reflection-based metadata implementation when using JNoSQL Lite.
-// Otherwise, both reflection and Lite implementations become CDI beans,
-// resulting in an AmbiguousResolutionException.
-configurations.configureEach {
+// Exclude the reflection-based metadata implementation from the application classpath.
+// The isolated annotationProcessor path does not need it.
+configurations.matching { it.name in ['compileClasspath', 'runtimeClasspath', 'testCompileClasspath', 'testRuntimeClasspath'] }.configureEach {
   exclude group: 'org.eclipse.jnosql.mapping', module: 'jnosql-mapping-reflection'
 }
 
 tasks.withType(JavaCompile).configureEach {
   options.compilerArgs += [
           "-processor",
-          "org.eclipse.jnosql.lite.mapping.EntityProcessor,org.eclipse.jnosql.lite.mapping.repository.RepositoryProcessor"
+          "org.eclipse.jnosql.lite.mapping.MappingProcessor,org.eclipse.jnosql.lite.mapping.repository.RepositoryProcessor,org.eclipse.jnosql.lite.mapping.RepositoryMetadataProcessor,org.eclipse.jnosql.lite.mapping.converter.AutoApplyConverterProcessor,org.eclipse.jnosql.lite.mapping.events.LifecycleEventTypesProcessor"
   ]
 }
 ```
@@ -308,10 +328,9 @@ dependencies {
   annotationProcessor("org.eclipse.jnosql.lite:mapping-lite-processor:${jnosqlLiteProcessorVersion}")
 }
 
-// Exclude the reflection-based metadata implementation when using JNoSQL Lite.
-// Otherwise, both reflection and Lite implementations become CDI beans,
-// resulting in an AmbiguousResolutionException.
-configurations.configureEach {
+// Exclude the reflection-based metadata implementation from the application classpath.
+// The isolated annotationProcessor path does not need it.
+configurations.matching { it.name in listOf("compileClasspath", "runtimeClasspath", "testCompileClasspath", "testRuntimeClasspath") }.configureEach {
   exclude(
     group = "org.eclipse.jnosql.mapping",
     module = "jnosql-mapping-reflection"
@@ -322,7 +341,7 @@ tasks.withType < JavaCompile > ().configureEach {
   options.compilerArgs.addAll(
     listOf(
       "-processor",
-      "org.eclipse.jnosql.lite.mapping.EntityProcessor,org.eclipse.jnosql.lite.mapping.repository.RepositoryProcessor"
+      "org.eclipse.jnosql.lite.mapping.MappingProcessor,org.eclipse.jnosql.lite.mapping.repository.RepositoryProcessor,org.eclipse.jnosql.lite.mapping.RepositoryMetadataProcessor,org.eclipse.jnosql.lite.mapping.converter.AutoApplyConverterProcessor,org.eclipse.jnosql.lite.mapping.events.LifecycleEventTypesProcessor"
     )
   )
 }
@@ -331,6 +350,40 @@ tasks.withType < JavaCompile > ().configureEach {
 The `jnosqlLiteProcessorVersion` variable should be defined according to your project setup.
 
 Replace it with the latest available version from Maven Central when configuring your project.
+
+### Reflection-free mapping
+
+Quarkus JNoSQL uses the metadata generated by JNoSQL Lite at compile time. The reflection-based implementation (`org.eclipse.jnosql.mapping:jnosql-mapping-reflection`) must not be on the application classpath: when both are present, `EntitiesMetadata`, `RepositoriesMetadata` and `LifecycleEventHandler` become ambiguous CDI beans and the application fails with an `AmbiguousResolutionException`.
+
+- The Quarkus JNoSQL extensions already exclude `jnosql-mapping-reflection` from their `mapping-lite-processor` dependency, so applications using only the extensions need no extra configuration.
+- `mapping-lite-processor` 2.0.0-M2 depends on `jnosql-mapping-core`, which in turn brings `jnosql-mapping-reflection`. If you declare `mapping-lite-processor` yourself as a regular application dependency (for example `provided`/`compile` scope), Maven does not apply the exclusions of the extensions, so you must exclude it:
+
+```xml
+<dependency>
+    <groupId>org.eclipse.jnosql.lite</groupId>
+    <artifactId>mapping-lite-processor</artifactId>
+    <version>${jnosql-lite-processor.version}</version>
+    <exclusions>
+        <exclusion>
+            <groupId>org.eclipse.jnosql.mapping</groupId>
+            <artifactId>jnosql-mapping-reflection</artifactId>
+        </exclusion>
+    </exclusions>
+</dependency>
+```
+
+- The application classpath and the annotation processor path are separate. The processor path (`annotationProcessorPaths` in Maven, `annotationProcessor` in Gradle) is isolated from the application classpath, so no exclusion is needed there.
+
+## Supported Jakarta Data and Jakarta NoSQL capabilities
+
+The following integration scenarios are covered by the MongoDB integration tests, which run with the JNoSQL Lite generated metadata:
+
+- **Asynchronous repository queries:** `@Find` methods returning `CompletionStage` or `CompletableFuture` execute through the default JNoSQL asynchronous executor.
+- **Typed CDI lifecycle events:** observers of Jakarta Data events such as `PreInsertEvent<Entity>` and `PostInsertEvent<Entity>` receive the typed event.
+- **Automatically applied converters:** a `@Converter(autoApply = true)` `AttributeConverter` is applied to matching attributes when persisting and reading entities.
+- **Repository projections:** `@Projection` records returned from repository methods are mapped from the generated projection metadata.
+
+> :warning: **Known limitation (JNoSQL Lite 2.0.0-M2):** an `@Insert` method returning `CompletableFuture<Entity>` fails with a `ClassCastException`. Only asynchronous `@Find` methods returning `CompletionStage` or `CompletableFuture` have been validated. This is an upstream Eclipse JNoSQL Lite issue and is not worked around by Quarkus JNoSQL.
 
 ## Using Jakarta NoSQL and Jakarta Data with Quarkus JNoSQL
 
@@ -731,12 +784,6 @@ Add the DynamoDB dependency to your project's `pom.xml`:
     <groupId>io.quarkiverse.jnosql</groupId>
     <artifactId>quarkus-jnosql-dynamodb</artifactId>
 </dependency>
-```
-
-To define the **Key-Value** database's name, you need to add the following info in your `application.properties`:
-
-```properties
-jnosql.keyvalue.database=my-database-name
 ```
 
 Please refer to
@@ -1387,8 +1434,8 @@ More details: [JNoSQL Database Drivers](https://github.com/eclipse-jnosql/jnosql
 and key-values.
 Build high performance applications using a convenient SQL-like query language or JavaScript extensions.
 
-This extension offers support for **Document** and **Key-Value** types. Also, it provides support for **Jakarta Data**
-for Document NoSQL Entities.
+This extension offers support for the **Document** type and **Jakarta Data** for Document NoSQL Entities.
+The Key-Value type is no longer available because the `jnosql-arangodb` 2.0.0-M2 driver removed it.
 
 Add the ArangoDB dependency to your project's `pom.xml`:
 

@@ -30,8 +30,11 @@
                 <configuration>
                     <parameters>true</parameters>
                     <annotationProcessors>
-                        <annotationProcessor>org.eclipse.jnosql.lite.mapping.EntityProcessor</annotationProcessor>
+                        <annotationProcessor>org.eclipse.jnosql.lite.mapping.MappingProcessor</annotationProcessor>
                         <annotationProcessor>org.eclipse.jnosql.lite.mapping.repository.RepositoryProcessor</annotationProcessor>
+                        <annotationProcessor>org.eclipse.jnosql.lite.mapping.RepositoryMetadataProcessor</annotationProcessor>
+                        <annotationProcessor>org.eclipse.jnosql.lite.mapping.converter.AutoApplyConverterProcessor</annotationProcessor>
+                        <annotationProcessor>org.eclipse.jnosql.lite.mapping.events.LifecycleEventTypesProcessor</annotationProcessor>
                     </annotationProcessors>
                     <annotationProcessorPaths>
                         <path>
