@@ -12,6 +12,7 @@ language:
   base:
     data:
       database-type: "column"
+      skip-page-sort: true
       database-name: "garage"
       additional-quarkus-test-annotations: "@io.quarkus.test.common.QuarkusTestResource(ScyllaDBTestResource.class)"
 
