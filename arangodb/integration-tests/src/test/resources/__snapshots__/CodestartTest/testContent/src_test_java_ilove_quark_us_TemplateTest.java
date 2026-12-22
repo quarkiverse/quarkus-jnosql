@@ -24,10 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 public class TemplateTest {
 
     @Inject
-    // As this extension supports DOCUMENT and KEY_VALUE databases,
-    // we should define which one we want to use explicitly,
-    // otherwise an ambiguous issue may occur.
-    @Database(DatabaseType.KEY_VALUE)
+    @Database(DatabaseType.DOCUMENT)
     Template template;
 
     Faker faker = new Faker();
