@@ -8,6 +8,23 @@ and this project adheres to https://semver.org/spec/v2.0.0.html[Semantic Version
 
 == [Unreleased]
 
+=== Changed
+
+- Upgrade Eclipse JNoSQL from 1.2.0 to 2.0.0-M2 (`jnosql.version`; `jnosql-lite-processor.version` follows it)
+- Configure the five JNoSQL Lite annotation processors of `mapping-lite-processor` (`MappingProcessor`, `RepositoryProcessor`, `RepositoryMetadataProcessor`, `AutoApplyConverterProcessor`, `LifecycleEventTypesProcessor`) in the codestarts; `EntityProcessor` no longer exists
+- Exclude `jnosql-mapping-reflection` from the `mapping-lite-processor` dependency in all runtime modules to avoid ambiguous `EntitiesMetadata`, `RepositoriesMetadata` and `LifecycleEventHandler` beans in generated applications
+- Register the `ProjectionBuilderSupplier`, `RepositoryAsyncExecutor`, `LifecycleEventTypes` and `AutoApplyConverterMetadata` service providers for native image (native validation pending CI)
+- Declare `minimum-java-version: "21"` in the extension metadata; the codestart tests select Java 21
+- Update the documentation and the Quarkus AI agent skills for JNoSQL 2.0.0-M2
+
+=== Added
+
+- MongoDB integration tests for asynchronous `@Find` repository methods, typed lifecycle events, auto-apply converters, projections and the absence of `jnosql-mapping-reflection`
+
+=== Known issues
+
+- JNoSQL Lite 2.0.0-M2: an `@Insert` repository method returning `CompletableFuture<Entity>` fails with a `ClassCastException` (upstream)
+
 == [4.0.0] - 2026-11-21
 
 === Changed
