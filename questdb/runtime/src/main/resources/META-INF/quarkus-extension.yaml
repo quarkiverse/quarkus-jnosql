@@ -1,5 +1,6 @@
 name: JNoSQL QuestDB
 metadata:
+  minimum-java-version: "21"
   keywords:
     - "jnosql"
     - "nosql"
