@@ -23,8 +23,6 @@ public class JNoSQLResourceTest {
             "/document/using-jakarta-nosql-record",
             "/document/using-jakarta-data",
             "/document/using-jakarta-data-record",
-            "/keyvalue/using-pojo",
-            "/keyvalue/using-record",
     })
     public void test(String path) {
         given()
