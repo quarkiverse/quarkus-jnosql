@@ -14,6 +14,7 @@ public class CodestartTest {
     @RegisterExtension
     public static QuarkusCodestartTest codestartTest = QuarkusCodestartTest.builder()
             .languages(Language.JAVA)
+            .putData("java.version", "21")
             .setupStandaloneExtensionTest(CODESTART_ARTIFACT)
             .build();
 
