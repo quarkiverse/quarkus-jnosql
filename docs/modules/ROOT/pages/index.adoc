@@ -231,7 +231,7 @@ The Quarkus JNoSQL extension supports several NoSQL database models. The databas
 | Supports Native Compilation
 
 | <<_arangodb, ArangoDB>>
-| Document and Key-Value
+| Document
 | ✅
 | ✅
 | ✅
@@ -2106,7 +2106,7 @@ image::https://jnosql.github.io/img/logos/ArangoDB.png[ArangoDB Project,align="l
 
 https://www.arangodb.com/[ArangoDB] is a native multi-model database.
 
-Supports **Document** and **Key-Value** types, and **Jakarta Data** for Document entities.
+Supports the **Document** type and **Jakarta Data** for Document entities. The Key-Value type is no longer available because the `jnosql-arangodb` 2.0.0-M2 driver removed it.
 
 To create a Quarkus project with this extension, you can use the Quarkus CLI:
 
@@ -2133,13 +2133,6 @@ Or add it manually to your `pom.xml`:
 ----
 
 Set the database name in `application.properties`:
-
-For the Key-Value database:
-
-[source,properties]
-----
-jnosql.keyvalue.database=my-database-name
-----
 
 For the Document database name:
 
