@@ -1,6 +1,7 @@
 name: JNoSQL Valkey
 #description: Do something useful.
 metadata:
+  minimum-java-version: "21"
   keywords:
     - "jnosql"
     - "nosql"
