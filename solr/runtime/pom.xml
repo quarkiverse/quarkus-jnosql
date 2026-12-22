@@ -39,6 +39,12 @@
         <dependency>
             <groupId>org.eclipse.jnosql.lite</groupId>
             <artifactId>mapping-lite-processor</artifactId>
+            <exclusions>
+                <exclusion>
+                    <groupId>org.eclipse.jnosql.mapping</groupId>
+                    <artifactId>jnosql-mapping-reflection</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
     </dependencies>
     <build>
