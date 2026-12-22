@@ -26,10 +26,6 @@ public class JNoSQLResource {
     @Database(DatabaseType.DOCUMENT)
     protected PeopleRecord peopleRecord;
 
-    @Inject
-    @Database(DatabaseType.KEY_VALUE)
-    protected Template keyValueTemplate;
-
     @GET
     @Path("/document/using-jakarta-data")
     public Person fromRepositoryWithPOJO() {
@@ -61,25 +57,5 @@ public class JNoSQLResource {
         PersonRecord person = PersonRecord.randomPerson();
         PersonRecord insert = template.insert(person);
         return template.find(PersonRecord.class, insert.id()).orElseThrow(() -> new NotFoundException());
-    }
-
-    @GET
-    @Path("/keyvalue/using-pojo")
-    public Person fromBucketWithPojo() {
-        Person person = Person.randomPerson();
-        keyValueTemplate.insert(person);
-        return keyValueTemplate
-                .find(Person.class, person.getId())
-                .orElseThrow(() -> new NotFoundException());
-    }
-
-    @GET
-    @Path("/keyvalue/using-record")
-    public PersonRecord fromBucketWithRecord() {
-        PersonRecord person = PersonRecord.randomPerson();
-        keyValueTemplate.insert(person);
-        return keyValueTemplate
-                .find(PersonRecord.class, person.id())
-                .orElseThrow(() -> new NotFoundException());
     }
 }
