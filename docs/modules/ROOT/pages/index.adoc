@@ -373,7 +373,7 @@ There are a variety of NoSQL databases, each with its own unique features and ca
 
 [IMPORTANT]
 ====
-If you are using **Java 21** or above, make sure to <<#_enabling_the_jnosql_mapping_lite_annotation_processor,enable the annotation processor execution>>. If you are using **Java 17** or below, you can skip this step and go ahead to implement your entities and repositories.
+The extensions require **Java 21** or newer. Make sure to <<#_enabling_the_jnosql_mapping_lite_annotation_processor,enable the annotation processor execution>> and to build with a Java 21+ release.
 ====
 
 == Enabling the JNoSQL Mapping Lite Annotation Processor
@@ -382,7 +382,38 @@ The Quarkus JNoSQL Extensions use the annotation processor provided by the `org.
 
 This annotation processor generates the required implementation classes used by CDI during build-time processing and AOT compilation.
 
-Although the processor dependency may be included transitively by a Quarkus JNoSQL extension, declaring it explicitly in the compiler configuration makes the build more predictable. This is especially useful when the project uses explicit annotation processor configuration.
+All processors belong to the same `mapping-lite-processor` artifact; no additional processor dependency is required. It registers five processors:
+
+[cols="2,3"]
+|===
+| Processor | Responsibility
+
+| `org.eclipse.jnosql.lite.mapping.MappingProcessor`
+| Generates entity, embeddable and projection metadata (replaces the former `EntityProcessor`).
+
+| `org.eclipse.jnosql.lite.mapping.repository.RepositoryProcessor`
+| Generates the Jakarta Data repository implementations.
+
+| `org.eclipse.jnosql.lite.mapping.RepositoryMetadataProcessor`
+| Generates the repository metadata.
+
+| `org.eclipse.jnosql.lite.mapping.converter.AutoApplyConverterProcessor`
+| Generates the metadata of automatically applied converters.
+
+| `org.eclipse.jnosql.lite.mapping.events.LifecycleEventTypesProcessor`
+| Generates the typed lifecycle event metadata.
+|===
+
+The processors are discovered automatically through `META-INF/services/javax.annotation.processing.Processor` when the artifact is on the annotation processor path, so an explicit processor list is optional. If your build restricts the processors explicitly (`<annotationProcessors>` in Maven or `-processor` in Gradle), list all five.
+
+Declaring the processor explicitly in the compiler configuration makes the build more predictable, especially when the project uses explicit annotation processor configuration.
+
+=== Java 21 requirement
+
+* The Eclipse JNoSQL 2.0.0-M2 Lite processors generate metadata that requires Java 21.
+* The extensions declare `minimum-java-version: 21` in their extension metadata.
+* Quarkus tooling does not override the Java version you select. Choose Java 21 or newer (for example, `quarkus create app --java=21`) and keep your Maven (`maven.compiler.release`) or Gradle (`options.release`, toolchain) configuration consistent.
+* The Eclipse JNoSQL version (`jnosql.version`, currently `2.0.0-M2`) is independent of the Quarkus JNoSQL extension version.
 
 Before setting the processor version, check the latest available version on Maven Central:
 
@@ -394,7 +425,7 @@ To ensure that the annotation processor is executed during the build process, co
 
 When using Maven, configure the `maven-compiler-plugin` with the JNoSQL Lite annotation processors explicitly.
 
-The following example enables parameter metadata, sets the Java release version, and registers both the entity and repository processors:
+The following example enables parameter metadata, sets the Java release version, and registers the five JNoSQL Lite processors:
 
 [source,xml]
 ----
@@ -411,8 +442,11 @@ The following example enables parameter metadata, sets the Java release version,
                     <release>${maven.compiler.release}</release>
                     <parameters>true</parameters>
                     <annotationProcessors>
-                        <annotationProcessor>org.eclipse.jnosql.lite.mapping.EntityProcessor</annotationProcessor>
+                        <annotationProcessor>org.eclipse.jnosql.lite.mapping.MappingProcessor</annotationProcessor>
                         <annotationProcessor>org.eclipse.jnosql.lite.mapping.repository.RepositoryProcessor</annotationProcessor>
+                        <annotationProcessor>org.eclipse.jnosql.lite.mapping.RepositoryMetadataProcessor</annotationProcessor>
+                        <annotationProcessor>org.eclipse.jnosql.lite.mapping.converter.AutoApplyConverterProcessor</annotationProcessor>
+                        <annotationProcessor>org.eclipse.jnosql.lite.mapping.events.LifecycleEventTypesProcessor</annotationProcessor>
                     </annotationProcessors>
                     <annotationProcessorPaths>
                         <path>
@@ -445,10 +479,7 @@ Before setting the processor version, check the latest available version on Mave
 
 [IMPORTANT]
 ====
-When using the JNoSQL Lite annotation processor with Gradle, exclude the `jnosql-mapping-reflection` module to prevent CDI bean conflicts. In extension versions **3.4.15 and earlier**, this module is pulled in transitively, causing both the reflection-based and Lite `EntitiesMetadata` implementations to be registered as CDI beans. Without this exclusion, the application fails with an `AmbiguousResolutionException`.
-
-For additional details and the current status of this issue, see GitHub issue https://github.com/quarkiverse/quarkus-jnosql/issues/423[#423].
-
+Exclude `jnosql-mapping-reflection` from the application classpath, not from the annotation processor path. See <<_reflection_free_mapping,Reflection-free mapping>>.
 ====
 
 ==== Groovy DSL (`build.gradle`)
@@ -459,17 +490,16 @@ dependencies {
     annotationProcessor "org.eclipse.jnosql.lite:mapping-lite-processor:${jnosqlLiteProcessorVersion}"
 }
 
-// Exclude the reflection-based metadata implementation when using JNoSQL Lite.
-// Otherwise, both reflection and Lite implementations become CDI beans,
-// resulting in an AmbiguousResolutionException.
-configurations.configureEach {
+// Exclude the reflection-based metadata implementation from the application classpath.
+// The isolated annotationProcessor path does not need it.
+configurations.matching { it.name in ['compileClasspath', 'runtimeClasspath', 'testCompileClasspath', 'testRuntimeClasspath'] }.configureEach {
  exclude group: 'org.eclipse.jnosql.mapping', module: 'jnosql-mapping-reflection'
 }
 
 tasks.withType(JavaCompile).configureEach {
     options.compilerArgs += [
         "-processor",
-        "org.eclipse.jnosql.lite.mapping.EntityProcessor,org.eclipse.jnosql.lite.mapping.repository.RepositoryProcessor"
+        "org.eclipse.jnosql.lite.mapping.MappingProcessor,org.eclipse.jnosql.lite.mapping.repository.RepositoryProcessor,org.eclipse.jnosql.lite.mapping.RepositoryMetadataProcessor,org.eclipse.jnosql.lite.mapping.converter.AutoApplyConverterProcessor,org.eclipse.jnosql.lite.mapping.events.LifecycleEventTypesProcessor"
     ]
 }
 ----
@@ -481,10 +511,9 @@ dependencies {
     annotationProcessor("org.eclipse.jnosql.lite:mapping-lite-processor:${jnosqlLiteProcessorVersion}")
 }
 
-// Exclude the reflection-based metadata implementation when using JNoSQL Lite.
-// Otherwise, both reflection and Lite implementations become CDI beans,
-// resulting in an AmbiguousResolutionException.
-configurations.configureEach {
+// Exclude the reflection-based metadata implementation from the application classpath.
+// The isolated annotationProcessor path does not need it.
+configurations.matching { it.name in listOf("compileClasspath", "runtimeClasspath", "testCompileClasspath", "testRuntimeClasspath") }.configureEach {
     exclude(
         group = "org.eclipse.jnosql.mapping",
         module = "jnosql-mapping-reflection"
@@ -494,7 +523,7 @@ tasks.withType < JavaCompile > ().configureEach {
     options.compilerArgs.addAll(
         listOf(
             "-processor",
-            "org.eclipse.jnosql.lite.mapping.EntityProcessor,org.eclipse.jnosql.lite.mapping.repository.RepositoryProcessor"
+            "org.eclipse.jnosql.lite.mapping.MappingProcessor,org.eclipse.jnosql.lite.mapping.repository.RepositoryProcessor,org.eclipse.jnosql.lite.mapping.RepositoryMetadataProcessor,org.eclipse.jnosql.lite.mapping.converter.AutoApplyConverterProcessor,org.eclipse.jnosql.lite.mapping.events.LifecycleEventTypesProcessor"
         )
     )
 }
@@ -503,6 +532,44 @@ tasks.withType < JavaCompile > ().configureEach {
 The `jnosqlLiteProcessorVersion` variable should be defined according to your project setup.
 
 Replace it with the latest available version from Maven Central when configuring your project.
+
+=== Reflection-free mapping
+
+Quarkus JNoSQL uses the metadata generated by JNoSQL Lite at compile time. The reflection-based implementation (`org.eclipse.jnosql.mapping:jnosql-mapping-reflection`) must not be on the application classpath: when both are present, `EntitiesMetadata`, `RepositoriesMetadata` and `LifecycleEventHandler` become ambiguous CDI beans and the application fails with an `AmbiguousResolutionException`.
+
+* The Quarkus JNoSQL extensions already exclude `jnosql-mapping-reflection` from their `mapping-lite-processor` dependency, so applications using only the extensions need no extra configuration.
+* `mapping-lite-processor` 2.0.0-M2 depends on `jnosql-mapping-core`, which brings `jnosql-mapping-reflection`. If you declare `mapping-lite-processor` yourself as a regular application dependency, Maven does not apply the exclusions of the extensions, so you must exclude it:
+
+[source,xml]
+----
+<dependency>
+    <groupId>org.eclipse.jnosql.lite</groupId>
+    <artifactId>mapping-lite-processor</artifactId>
+    <version>${jnosql-lite-processor.version}</version>
+    <exclusions>
+        <exclusion>
+            <groupId>org.eclipse.jnosql.mapping</groupId>
+            <artifactId>jnosql-mapping-reflection</artifactId>
+        </exclusion>
+    </exclusions>
+</dependency>
+----
+
+* The application classpath and the annotation processor path are separate. The processor path (`annotationProcessorPaths` in Maven, `annotationProcessor` in Gradle) is isolated, so no exclusion is needed there.
+
+=== Supported Jakarta Data and Jakarta NoSQL capabilities
+
+The following scenarios are covered by the MongoDB integration tests, which run with the JNoSQL Lite generated metadata:
+
+* *Asynchronous repository queries:* `@Find` methods returning `CompletionStage` or `CompletableFuture` execute through the default JNoSQL asynchronous executor.
+* *Typed CDI lifecycle events:* observers of Jakarta Data events such as `PreInsertEvent<Entity>` and `PostInsertEvent<Entity>` receive the typed event.
+* *Automatically applied converters:* a `@Converter(autoApply = true)` `AttributeConverter` is applied when persisting and reading entities.
+* *Repository projections:* `@Projection` records returned from repository methods are mapped from the generated projection metadata.
+
+[WARNING]
+====
+Known limitation (JNoSQL Lite 2.0.0-M2): an `@Insert` method returning `CompletableFuture<Entity>` fails with a `ClassCastException`. Only asynchronous `@Find` methods returning `CompletionStage` or `CompletableFuture` have been validated. This is an upstream Eclipse JNoSQL Lite issue and is not worked around by Quarkus JNoSQL.
+====
 
 == Using Jakarta NoSQL and Jakarta Data with Quarkus JNoSQL
 
@@ -774,7 +841,7 @@ jnosql.document.database=my-database-name
 
 [IMPORTANT]
 ====
-If you are using **Java 21** or above, make sure to <<#_enabling_the_jnosql_mapping_lite_annotation_processor,enable the annotation processor execution>>. If you are using **Java 17** or below, you can skip this step and go ahead to implement your entities and repositories.
+The extensions require **Java 21** or newer. Make sure to <<#_enabling_the_jnosql_mapping_lite_annotation_processor,enable the annotation processor execution>> and to build with a Java 21+ release.
 ====
 
 Do you want to get started to create your entities and repositories? See the section <<#_using_jakarta_nosql_and_jakarta_data_with_quarkus_jnosql,Using Jakarta NoSQL and Jakarta Data with Quarkus JNoSQL>>.
@@ -823,7 +890,7 @@ jnosql.document.database=my-database-name
 
 [IMPORTANT]
 ====
-If you are using **Java 21** or above, make sure to <<#_enabling_the_jnosql_mapping_lite_annotation_processor,enable the annotation processor execution>>. If you are using **Java 17** or below, you can skip this step and go ahead to implement your entities and repositories.
+The extensions require **Java 21** or newer. Make sure to <<#_enabling_the_jnosql_mapping_lite_annotation_processor,enable the annotation processor execution>> and to build with a Java 21+ release.
 ====
 
 Do you want to get started to create your entities and repositories? See the section <<#_using_jakarta_nosql_and_jakarta_data_with_quarkus_jnosql,Using Jakarta NoSQL and Jakarta Data with Quarkus JNoSQL>>.
@@ -878,7 +945,7 @@ jnosql.document.database=my-database-name
 
 [IMPORTANT]
 ====
-If you are using **Java 21** or above, make sure to <<#_enabling_the_jnosql_mapping_lite_annotation_processor,enable the annotation processor execution>>. If you are using **Java 17** or below, you can skip this step and go ahead to implement your entities and repositories.
+The extensions require **Java 21** or newer. Make sure to <<#_enabling_the_jnosql_mapping_lite_annotation_processor,enable the annotation processor execution>> and to build with a Java 21+ release.
 ====
 
 Do you want to get started to create your entities and repositories? See the section <<#_using_jakarta_nosql_and_jakarta_data_with_quarkus_jnosql,Using Jakarta NoSQL and Jakarta Data with Quarkus JNoSQL>>.
@@ -929,7 +996,7 @@ jnosql.document.database=my-database-name
 
 [IMPORTANT]
 ====
-If you are using **Java 21** or above, make sure to <<#_enabling_the_jnosql_mapping_lite_annotation_processor,enable the annotation processor execution>>. If you are using **Java 17** or below, you can skip this step and go ahead to implement your entities and repositories.
+The extensions require **Java 21** or newer. Make sure to <<#_enabling_the_jnosql_mapping_lite_annotation_processor,enable the annotation processor execution>> and to build with a Java 21+ release.
 ====
 
 Do you want to get started to create your entities and repositories? See the section <<#_using_jakarta_nosql_and_jakarta_data_with_quarkus_jnosql,Using Jakarta NoSQL and Jakarta Data with Quarkus JNoSQL>>.
@@ -982,7 +1049,7 @@ jnosql.column.database=my-database-name
 
 [IMPORTANT]
 ====
-If you are using **Java 21** or above, make sure to <<#_enabling_the_jnosql_mapping_lite_annotation_processor,enable the annotation processor execution>>. If you are using **Java 17** or below, you can skip this step and go ahead to implement your entities and repositories.
+The extensions require **Java 21** or newer. Make sure to <<#_enabling_the_jnosql_mapping_lite_annotation_processor,enable the annotation processor execution>> and to build with a Java 21+ release.
 ====
 
 Do you want to get started to create your entities and repositories? See the section <<#_using_jakarta_nosql_and_jakarta_data_with_quarkus_jnosql,Using Jakarta NoSQL and Jakarta Data with Quarkus JNoSQL>>.
@@ -1188,7 +1255,7 @@ jnosql.keyvalue.database=my-database-name
 
 [IMPORTANT]
 ====
-If you are using **Java 21** or above, make sure to <<#_enabling_the_jnosql_mapping_lite_annotation_processor,enable the annotation processor execution>>. If you are using **Java 17** or below, you can skip this step and go ahead to implement your entities and repositories.
+The extensions require **Java 21** or newer. Make sure to <<#_enabling_the_jnosql_mapping_lite_annotation_processor,enable the annotation processor execution>> and to build with a Java 21+ release.
 ====
 
 Do you want to get started to create your entities and repositories? See the section <<#_using_jakarta_nosql_and_jakarta_data_with_quarkus_jnosql,Using Jakarta NoSQL and Jakarta Data with Quarkus JNoSQL>>.
@@ -1241,7 +1308,7 @@ jnosql.keyvalue.database=my-database-name
 
 [IMPORTANT]
 ====
-If you are using **Java 21** or above, make sure to <<#_enabling_the_jnosql_mapping_lite_annotation_processor,enable the annotation processor execution>>. If you are using **Java 17** or below, you can skip this step and go ahead to implement your entities and repositories.
+The extensions require **Java 21** or newer. Make sure to <<#_enabling_the_jnosql_mapping_lite_annotation_processor,enable the annotation processor execution>> and to build with a Java 21+ release.
 ====
 
 Do you want to get started to create your entities and repositories? See the section <<#_using_jakarta_nosql_and_jakarta_data_with_quarkus_jnosql,Using Jakarta NoSQL and Jakarta Data with Quarkus JNoSQL>>.
@@ -1305,7 +1372,7 @@ jnosql.redis.max.total=50
 
 [IMPORTANT]
 ====
-If you are using **Java 21** or above, make sure to <<#_enabling_the_jnosql_mapping_lite_annotation_processor,enable the annotation processor execution>>. If you are using **Java 17** or below, you can skip this step and go ahead to implement your entities and repositories.
+The extensions require **Java 21** or newer. Make sure to <<#_enabling_the_jnosql_mapping_lite_annotation_processor,enable the annotation processor execution>> and to build with a Java 21+ release.
 ====
 
 Do you want to get started to create your entities and repositories? See the section <<#_using_jakarta_nosql_and_jakarta_data_with_quarkus_jnosql,Using Jakarta NoSQL and Jakarta Data with Quarkus JNoSQL>>.
@@ -1537,7 +1604,7 @@ jnosql.valkey.max.total=50
 
 [IMPORTANT]
 ====
-If you are using **Java 21** or above, make sure to <<#_enabling_the_jnosql_mapping_lite_annotation_processor,enable the annotation processor execution>>. If you are using **Java 17** or below, you can skip this step and go ahead to implement your entities and repositories.
+The extensions require **Java 21** or newer. Make sure to <<#_enabling_the_jnosql_mapping_lite_annotation_processor,enable the annotation processor execution>> and to build with a Java 21+ release.
 ====
 
 Do you want to get started to create your entities and repositories? See the section <<#_using_jakarta_nosql_and_jakarta_data_with_quarkus_jnosql,Using Jakarta NoSQL and Jakarta Data with Quarkus JNoSQL>>.
@@ -1589,7 +1656,7 @@ jnosql.graph.database=my-database-name
 
 [IMPORTANT]
 ====
-If you are using **Java 21** or above, make sure to <<#_enabling_the_jnosql_mapping_lite_annotation_processor,enable the annotation processor execution>>. If you are using **Java 17** or below, you can skip this step and go ahead to implement your entities and repositories.
+The extensions require **Java 21** or newer. Make sure to <<#_enabling_the_jnosql_mapping_lite_annotation_processor,enable the annotation processor execution>> and to build with a Java 21+ release.
 ====
 
 Example using `GraphTemplate`:
@@ -1789,7 +1856,7 @@ Inject `TimeSeriesTemplate`, or define a Jakarta Data repository for a time-seri
 
 [IMPORTANT]
 ====
-If you are using **Java 21** or above, make sure to <<#_enabling_the_jnosql_mapping_lite_annotation_processor,enable the annotation processor execution>>. If you are using **Java 17** or below, you can skip this step and go ahead to implement your entities and repositories.
+The extensions require **Java 21** or newer. Make sure to <<#_enabling_the_jnosql_mapping_lite_annotation_processor,enable the annotation processor execution>> and to build with a Java 21+ release.
 ====
 
 More details: https://github.com/eclipse-jnosql/jnosql-databases/?tab=readme-ov-file#influxdb[JNoSQL InfluxDB Database Driver].
@@ -1833,7 +1900,7 @@ jnosql.iotdb.enable.redirection=false
 
 [IMPORTANT]
 ====
-If you are using **Java 21** or above, make sure to <<#_enabling_the_jnosql_mapping_lite_annotation_processor,enable the annotation processor execution>>. If you are using **Java 17** or below, you can skip this step and go ahead to implement your entities and repositories.
+The extensions require **Java 21** or newer. Make sure to <<#_enabling_the_jnosql_mapping_lite_annotation_processor,enable the annotation processor execution>> and to build with a Java 21+ release.
 ====
 
 More details: https://github.com/eclipse-jnosql/jnosql-databases/?tab=readme-ov-file#apache-iotdb[JNoSQL Apache IoTDB Database Driver].
@@ -1873,7 +1940,7 @@ jnosql.questdb.url=ws::addr=localhost:9000;
 
 [IMPORTANT]
 ====
-If you are using **Java 21** or above, make sure to <<#_enabling_the_jnosql_mapping_lite_annotation_processor,enable the annotation processor execution>>. If you are using **Java 17** or below, you can skip this step and go ahead to implement your entities and repositories.
+The extensions require **Java 21** or newer. Make sure to <<#_enabling_the_jnosql_mapping_lite_annotation_processor,enable the annotation processor execution>> and to build with a Java 21+ release.
 ====
 
 More details: https://github.com/eclipse-jnosql/jnosql-databases/?tab=readme-ov-file#questdb[JNoSQL QuestDB Database Driver].
@@ -2083,7 +2150,7 @@ jnosql.document.database=my-database-name
 
 [IMPORTANT]
 ====
-If you are using **Java 21** or above, make sure to <<#_enabling_the_jnosql_mapping_lite_annotation_processor,enable the annotation processor execution>>. If you are using **Java 17** or below, you can skip this step and go ahead to implement your entities and repositories.
+The extensions require **Java 21** or newer. Make sure to <<#_enabling_the_jnosql_mapping_lite_annotation_processor,enable the annotation processor execution>> and to build with a Java 21+ release.
 ====
 
 Do you want to get started to create your entities and repositories? See the section <<#_using_jakarta_nosql_and_jakarta_data_with_quarkus_jnosql,Using Jakarta NoSQL and Jakarta Data with Quarkus JNoSQL>>.
@@ -2141,7 +2208,7 @@ jnosql.keyvalue.database=my-database-name
 
 [IMPORTANT]
 ====
-If you are using **Java 21** or above, make sure to <<#_enabling_the_jnosql_mapping_lite_annotation_processor,enable the annotation processor execution>>. If you are using **Java 17** or below, you can skip this step and go ahead to implement your entities and repositories.
+The extensions require **Java 21** or newer. Make sure to <<#_enabling_the_jnosql_mapping_lite_annotation_processor,enable the annotation processor execution>> and to build with a Java 21+ release.
 ====
 
 Do you want to get started to create your entities and repositories? See the section <<#_using_jakarta_nosql_and_jakarta_data_with_quarkus_jnosql,Using Jakarta NoSQL and Jakarta Data with Quarkus JNoSQL>>.
