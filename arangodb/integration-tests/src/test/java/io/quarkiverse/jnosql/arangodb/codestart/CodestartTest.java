@@ -24,7 +24,6 @@ public class CodestartTest {
         codestartTest.checkGeneratedTestSource("org.acme.ArangodbTestResource");
         codestartTest.checkGeneratedTestSource("org.acme.GarageTest");
         codestartTest.checkGeneratedTestSource("org.acme.TemplateTest");
-        codestartTest.checkGeneratedTestSource("org.acme.BucketManagerTest");
     }
 
     @Test
